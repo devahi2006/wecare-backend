@@ -3,6 +3,7 @@ package com.wecare.wecare_backend.service;
 
 import com.wecare.wecare_backend.entity.User;
 import com.wecare.wecare_backend.repository.UserRepository;
+import com.wecare.wecare_backend.dto.LoginResponse;
 
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -13,19 +14,21 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
 
     private final UserRepository userRepository;
-
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
+    private final JwtService jwtService;
 
-    // Constructor
-    public UserService(UserRepository userRepository) {
+    public UserService(
+            UserRepository userRepository,
+            JwtService jwtService) {
+
         this.userRepository = userRepository;
+        this.jwtService = jwtService;
     }
 
     // User Registration
     public User registerUser(User user) {
 
-        // Check duplicate email
         if (userRepository.existsByEmail(user.getEmail())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -33,38 +36,44 @@ public class UserService {
             );
         }
 
-        // Encrypt password using BCrypt
         user.setPassword(
                 passwordEncoder.encode(user.getPassword())
         );
 
-        // Set default role
         user.setRole("PATIENT");
 
         return userRepository.save(user);
     }
 
-    // User Login
-    public User loginUser(String email, String password) {
+    // User Login with JWT
+    public LoginResponse loginUser(
+            String email,
+            String password) {
 
-        // Find user by email
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found"
+                        HttpStatus.UNAUTHORIZED,
+                        "Invalid email or password"
                 ));
 
-        // Verify BCrypt password
         if (!passwordEncoder.matches(
                 password,
-                user.getPassword()
-        )) {
+                user.getPassword())) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
-                    "Invalid password"
+                    "Invalid email or password"
             );
         }
 
-        return user;
+        String token = jwtService.generateToken(user);
+
+        return new LoginResponse(
+                "Login successful",
+                token,
+                user.getName(),
+                user.getEmail(),
+                user.getRole()
+        );
     }
 }
