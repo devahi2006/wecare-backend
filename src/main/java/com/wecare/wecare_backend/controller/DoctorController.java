@@ -3,11 +3,10 @@ package com.wecare.wecare_backend.controller;
 
 import com.wecare.wecare_backend.entity.Doctor;
 import com.wecare.wecare_backend.service.DoctorService;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.*;
 
+import org.springframework.web.bind.annotation.*;
 import java.util.List;
-@CrossOrigin(origins = "http://localhost:5173")
+
 @RestController
 @RequestMapping("/api/doctors")
 public class DoctorController {
@@ -41,7 +40,6 @@ public class DoctorController {
     public Doctor updateDoctor(
             @PathVariable Long id,
             @RequestBody Doctor doctor) {
-
         return doctorService.updateDoctor(id, doctor);
     }
 

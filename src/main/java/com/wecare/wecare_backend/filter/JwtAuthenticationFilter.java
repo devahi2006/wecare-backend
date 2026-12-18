@@ -1,6 +1,5 @@
 
 package com.wecare.wecare_backend.filter;
-import org.springframework.web.servlet.HandlerMapping;
 
 import java.io.IOException;
 import java.util.List;
@@ -34,16 +33,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
     }
-@Override
-protected boolean shouldNotFilter(HttpServletRequest request) {
 
-    String path = request.getServletPath();
+    // Skip public endpoints and CORS preflight requests
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
 
-    System.out.println("JWT FILTER PATH: " + path);
+        String path = request.getServletPath();
 
-    return path.equals("/api/users/register")
-            || path.equals("/api/users/login");
-}
+        return "OPTIONS".equalsIgnoreCase(request.getMethod())
+                || path.equals("/api/users/register")
+                || path.equals("/api/users/login");
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -51,17 +52,11 @@ protected boolean shouldNotFilter(HttpServletRequest request) {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Skip CORS preflight requests
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        // Read Authorization header
         String authHeader =
                 request.getHeader(HttpHeaders.AUTHORIZATION);
 
-        // Continue if no Bearer token is provided
+        // Allow requests without a token to continue.
+        // Spring Security will protect authenticated endpoints.
         if (authHeader == null ||
                 !authHeader.startsWith("Bearer ")) {
 
@@ -72,36 +67,37 @@ protected boolean shouldNotFilter(HttpServletRequest request) {
         String token = authHeader.substring(7);
 
         try {
-            // Extract email from JWT
+
             String email = jwtService.extractUsername(token);
 
-            // Authenticate only if not already authenticated
             if (email != null &&
                     SecurityContextHolder.getContext()
                             .getAuthentication() == null) {
 
-                // Find user in database
                 User user = userRepository.findByEmail(email)
                         .orElse(null);
 
                 if (user != null &&
                         jwtService.isTokenValid(token, user)) {
 
-                    // Create Spring Security authentication
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     user,
                                     null,
                                     List.of(
-                                        new SimpleGrantedAuthority(
-                                            "ROLE_" + user.getRole()
-                                        )
+                                            new SimpleGrantedAuthority(
+                                                    "ROLE_" + user.getRole()
+                                            )
                                     )
                             );
 
                     SecurityContextHolder.getContext()
                             .setAuthentication(authentication);
+
                 } else {
+
+                    SecurityContextHolder.clearContext();
+
                     response.sendError(
                             HttpServletResponse.SC_UNAUTHORIZED,
                             "Invalid JWT token"
@@ -111,6 +107,7 @@ protected boolean shouldNotFilter(HttpServletRequest request) {
             }
 
         } catch (Exception e) {
+
             SecurityContextHolder.clearContext();
 
             response.sendError(
