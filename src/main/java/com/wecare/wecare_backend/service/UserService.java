@@ -6,7 +6,7 @@ import com.wecare.wecare_backend.repository.UserRepository;
 import com.wecare.wecare_backend.dto.LoginResponse;
 
 import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,19 +14,19 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final BCryptPasswordEncoder passwordEncoder =
-            new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
     public UserService(
             UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
             JwtService jwtService) {
 
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
 
-    // User Registration
     public User registerUser(User user) {
 
         if (userRepository.existsByEmail(user.getEmail())) {
@@ -45,7 +45,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    // User Login with JWT
     public LoginResponse loginUser(
             String email,
             String password) {
@@ -57,8 +56,7 @@ public class UserService {
                 ));
 
         if (!passwordEncoder.matches(
-                password,
-                user.getPassword())) {
+                password, user.getPassword())) {
 
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,

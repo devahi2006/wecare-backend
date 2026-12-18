@@ -1,6 +1,6 @@
 
 package com.wecare.wecare_backend.config;
-
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -25,47 +25,50 @@ public class SecurityConfig {
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter) {
+
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
+@Bean
+public CorsConfigurationSource corsConfigurationSource() {
 
-    // CORS Configuration
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
 
-        CorsConfiguration configuration = new CorsConfiguration();
+    configuration.setAllowedOrigins(List.of(
+        "http://localhost:5173",
+        "https://wecare-healthcare.vercel.app"
+    ));
 
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "https://wecare-healthcare.vercel.app"
-        ));
+    configuration.setAllowedMethods(List.of(
+        "GET", "POST", "PUT", "DELETE", "OPTIONS"
+    ));
 
-        configuration.setAllowedMethods(List.of(
-                "GET",
-                "POST",
-                "PUT",
-                "DELETE",
-                "OPTIONS"
-        ));
+    configuration.setAllowedHeaders(List.of(
+        "Authorization",
+        "Content-Type",
+        "Accept"
+    ));
 
-        configuration.setAllowedHeaders(List.of("*"));
-        configuration.setAllowCredentials(true);
-        configuration.setMaxAge(3600L);
+    configuration.setExposedHeaders(List.of(
+        "Authorization"
+    ));
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+    configuration.setAllowCredentials(true);
+    configuration.setMaxAge(3600L);
 
-        source.registerCorsConfiguration("/**", configuration);
+    UrlBasedCorsConfigurationSource source =
+        new UrlBasedCorsConfigurationSource();
 
-        return source;
-    }
+    source.registerCorsConfiguration("/**", configuration);
 
+    return source;
+}
     // Password Encoder
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // Spring Security Configuration
+    // Security Filter Chain
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
@@ -88,36 +91,42 @@ public class SecurityConfig {
                             SessionCreationPolicy.STATELESS
                     )
             )
+.authorizeHttpRequests(auth -> auth
 
-            .authorizeHttpRequests(auth -> auth
+    // Allow error dispatches
+    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                    // Allow CORS preflight requests
-                    .requestMatchers(
-                            HttpMethod.OPTIONS, "/**"
-                    ).permitAll()
+    // Allow error endpoint
+    .requestMatchers("/error").permitAll()
 
-                    // Public registration and login
-                    .requestMatchers(
-                            "/api/users/register",
-                            "/api/users/login"
-                    ).permitAll()
+    // Allow OPTIONS requests
+    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                    // Public doctor information
-                    .requestMatchers(
-                            "/api/doctors",
-                            "/api/doctors/**"
-                    ).permitAll()
+    // Public login and registration
+    .requestMatchers(
+        "/api/users/register",
+        "/api/users/login"
+    ).permitAll()
 
-                    // All other endpoints require JWT authentication
-                    .anyRequest().authenticated()
-            )
+    // Public doctor GET requests
+    .requestMatchers(
+        HttpMethod.GET,
+        "/api/doctors",
+        "/api/doctors/**"
+    ).permitAll()
 
-            // JWT Authentication Filter
+    // Protect remaining endpoints
+    .anyRequest().authenticated()
+)
+
+            // Register JWT filter
             .addFilterBefore(
                     jwtAuthenticationFilter,
                     UsernamePasswordAuthenticationFilter.class
             );
 
+        System.out.println("WECARE SECURITY CONFIG LOADED");
+System.out.println("WECARE SECURITY FILTER CHAIN ACTIVE");              
         return http.build();
     }
 }
