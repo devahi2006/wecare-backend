@@ -63,41 +63,48 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+   
+@Bean
+public SecurityFilterChain securityFilterChain(
+        HttpSecurity http) throws Exception {
 
-        http
-            .cors(Customizer.withDefaults())
+    http
+        .cors(cors -> cors.configurationSource(
+            corsConfigurationSource()
+        ))
 
-            .csrf(csrf -> csrf.disable())
+        .csrf(csrf -> csrf.disable())
 
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+        .formLogin(form -> form.disable())
+        .httpBasic(basic -> basic.disable())
+
+        .sessionManagement(session -> session
+            .sessionCreationPolicy(
+                SessionCreationPolicy.STATELESS
             )
+        )
 
-            .authorizeHttpRequests(auth -> auth
+        .authorizeHttpRequests(auth -> auth
+            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+            .requestMatchers(
+                "/api/users/register",
+                "/api/users/login"
+            ).permitAll()
 
-                .requestMatchers(
-                    "/api/users/register",
-                    "/api/users/login"
-                ).permitAll()
+            .requestMatchers(
+                "/api/doctors",
+                "/api/doctors/**"
+            ).permitAll()
 
-                .requestMatchers(
-                    "/api/doctors",
-                    "/api/doctors/**"
-                ).permitAll()
+            .anyRequest().authenticated()
+        )
 
-                .anyRequest().authenticated()
-            )
+        .addFilterBefore(
+            jwtAuthenticationFilter,
+            UsernamePasswordAuthenticationFilter.class
+        );
 
-            .addFilterBefore(
-                jwtAuthenticationFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
-
-        return http.build();
-    }
+    return http.build();
+}
 }
